@@ -20,15 +20,15 @@ VM.HUNGRY_SPEED = 90;  // walking speed when your food bar is empty
 VM.BOT_SPEED = 55;
 VM.BOT_COUNT = 7;      // computer-controlled villagers, so the village feels like an 8-player match
 
-// Match schedule from the design brief (15 minutes in total).
+// Match schedule: days of 4 minutes, nights of 1 minute (about 16 minutes in total; owner, 22 Nov 2026).
 // In Phase 2 the game server runs this clock so every player sees the same time.
 VM.SCHEDULE = [
   { label: 'Roles being dealt', seconds: 55, night: false }, // online: the bus ride and the black screen with your role
-  { label: 'Day 1', seconds: 120, night: false }, // each day is 2 minutes
-  { label: 'Night 1', seconds: 90, night: true },
-  { label: 'Day 2', seconds: 120, night: false },
-  { label: 'Night 2', seconds: 90, night: true },
-  { label: 'Final day and meeting', seconds: 120, night: false },
+  { label: 'Day 1', seconds: 240, night: false }, // each day is 4 minutes
+  { label: 'Night 1', seconds: 60, night: true }, // each night is 1 minute
+  { label: 'Day 2', seconds: 240, night: false },
+  { label: 'Night 2', seconds: 60, night: true },
+  { label: 'Final day and meeting', seconds: 240, night: false },
   { label: 'Final resolution', seconds: 60, night: false },
 ];
 

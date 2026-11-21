@@ -1102,15 +1102,8 @@ class VillageRoom extends Room {
   // The browser runs the elephants; a player can only report their own death (outside, at night).
   onDied(client, m) {
     const p = this.state.players.get(client.sessionId);
-    // hunger kills at any time of day
-    if (m && m.cause === 'hunger' && p && p.alive && this.state.stage === 'playing') {
-      p.alive = false; p.weak = false; p.asleep = false;
-      if (this.isNight()) this.night.deaths.push({ name: p.name, cause: 'hunger' });
-      else { this.broadcast('note', { text: p.name + ' died of hunger.', kind: 'bad' }); this.broadcast('funeral', { name: p.name, id: client.sessionId }); }
-      this.qRemoveEverywhere(client.sessionId);
-      this.checkWin();
-      return;
-    }
+    // nobody dies of hunger any more (they only walk slowly): an old page's hunger death is ignored
+    if (m && m.cause === 'hunger') return;
     if (!p || !p.alive || p.asleep || !this.isNight()) return;
     p.alive = false;
     this.night.deaths.push({ name: p.name, cause: m && m.cause === 'elephant' ? 'elephant' : 'night' });

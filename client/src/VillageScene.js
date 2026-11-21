@@ -745,40 +745,29 @@ class VillageScene extends Phaser.Scene {
   // ------------------------------------------------------------------ food
   updateFood(dt) {
     if (VM.helpOpen || this.ghost) return;
+    // thieves never get hungry (they get nothing from honest work, so they could never feed themselves)
+    if (this.isOriginalThief()) {
+      if (VM.state.food < VM.FOOD_START) { VM.state.food = VM.FOOD_START; VM.ui.food(VM.state.food); }
+      this.updateStarving(dt);   // clears any starving state
+      return;
+    }
     const before = VM.state.food;
     VM.state.food = Math.max(0, before - VM.FOOD_PER_SECOND * dt);
     if (Math.floor(before) !== Math.floor(VM.state.food)) VM.ui.food(VM.state.food);
     if (before > 25 && VM.state.food <= 25) VM.ui.toast('You are getting hungry. Eat something (press F).');
     if (before > 0 && VM.state.food <= 0) {
-      if (this.online) VM.ui.banner('Starving', 'You are getting weak!', 'Eat something within ' + VM.STARVE_SECONDS + ' seconds or you will die of hunger.', true);
-      else VM.ui.toast('You are starving! You walk slowly until you eat.');
+      VM.ui.toast('You are starving! You walk slowly (and look weak) until you eat. Press F.');
     }
     this.updateStarving(dt);
   }
 
   // online: an empty food bar for too long kills you; your body looks weak (to everyone) while you starve
+  // an empty food bar: you walk slowly and look weak to everyone until you eat (nobody dies of hunger)
   updateStarving(dt) {
     const starving = this.online && this.stage === 'playing' && !this.ghost && VM.state.food <= 0;
-    if (!starving) {
-      if (this.starveLeft !== undefined) { this.starveLeft = undefined; VM.ui.progress(null); }
-      this.setWeak(false);
-      return;
-    }
-    if (this.starveLeft === undefined) this.starveLeft = VM.STARVE_SECONDS;
-    const before = this.starveLeft;
-    this.starveLeft -= dt;
-    this.setWeak(true);
-    if (!this.task) VM.ui.progress(Math.max(0, this.starveLeft) / VM.STARVE_SECONDS, 'Starving: eat within ' + Math.ceil(Math.max(0, this.starveLeft)) + ' s');
-    if (before > 30 && this.starveLeft <= 30) { VM.ui.banner('Starving', '30 seconds left!', 'Eat now (press F). Fish, meat, rice or a coconut.', true); VM.sound.play('kill'); }
-    if (before > 10 && this.starveLeft <= 10) { VM.ui.banner('Starving', '10 seconds left!', 'Eat something now or you will die.', true); VM.sound.play('kill'); }
-    if (this.starveLeft <= 0) {
-      this.starveLeft = undefined; VM.ui.progress(null); this.setWeak(false);
-      this.deathMessage = 'You died of hunger.';
-      VM.net.send('died', { cause: 'hunger' });
-      this.becomeGhost('You died of hunger.');
-      VM.fx.funeral(VM.net.myState() ? VM.net.myState().name : '');
-    }
+    this.setWeak(!!starving);
   }
+
 
   setWeak(on) {
     if (!!this.weak === on) return;
