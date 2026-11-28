@@ -26,6 +26,10 @@ VM.lookToForce = (code) => {
   const h = D.hairs[n[1]], l = D.lows[n[4]];
   return { skin: D.skins[n[0]], hair: h[0], grey: h[1], top: D.tops[n[2]][0], topC: D.colours[n[3]], low: l[0], rolled: l[1], lowC: D.colours[n[5]], extra: D.extras[n[6]][0], mouth: D.mouths[n[7]][0], slippers: D.feet[n[8]][0], glasses: D.glasses[n[9]][0] };
 };
+VM.lookWord = (code) => {
+  const f = VM.lookToForce(code);
+  return f && (['long', 'bun', 'braid'].includes(f.hair) || f.low === 'saree' || f.low === 'skirt' || f.top === 'blouse') ? 'Daminduni' : 'Damindu';
+};
 VM.randomLook = () => {
   const D = VM.DAMINDU, n = D.parts.map((p) => Math.floor(Math.random() * D[p].length));
   const fem = Math.random() < 0.45, idx = (list, names) => { const ok = list.map((x, i) => (names.includes(x[0]) ? i : -1)).filter((i) => i >= 0); return ok[Math.floor(Math.random() * ok.length)]; };

@@ -29,7 +29,15 @@ window.addEventListener('load', () => {
   };
   // the rows of choices
   rows.innerHTML = LABELS.map((l, i) => '<div class="dam-row" data-i="' + i + '"><div class="dam-cell" style="flex:1"><b>' + l + '</b><div style="display:flex;align-items:center;gap:4px"><button type="button" data-d="-1" aria-label="Previous ' + l + '">◀</button><span class="dam-val"></span><button type="button" data-d="1" aria-label="Next ' + l + '">▶</button></div></div></div>').join('');
-  const showRows = () => { const n = nums(); rows.querySelectorAll('.dam-row').forEach((r) => { r.querySelector('.dam-val').innerHTML = valueHtml(+r.dataset.i, n[+r.dataset.i]); }); };
+  // "Damindu" or "Daminduni" in the menu, to match the character
+  const words = () => {
+    const w = VM.lookWord(VM.myDamindu), nameLabel = document.querySelector('label[for="name"]'), nameInput = document.getElementById('name'), title = box.querySelector('.menu-label');
+    if (nameLabel) nameLabel.textContent = 'Your ' + w + "'s name";
+    if (nameInput) { nameInput.placeholder = 'Name your ' + w; nameInput.setAttribute('aria-label', 'Your ' + w + "'s name in the village"); }
+    if (title) title.textContent = 'Customise your ' + w;
+    pic.setAttribute('aria-label', 'Your ' + w);
+  };
+  const showRows = () => { const n = nums(); rows.querySelectorAll('.dam-row').forEach((r) => { r.querySelector('.dam-val').innerHTML = valueHtml(+r.dataset.i, n[+r.dataset.i]); }); words(); };
   const set = (code) => {
     VM.myDamindu = code;
     try { localStorage.setItem('sams-gama-damindu', code); } catch (e) { /* private mode */ }
