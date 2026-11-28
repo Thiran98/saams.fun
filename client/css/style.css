@@ -1167,3 +1167,17 @@ html.force-landscape #help { overflow: hidden; }
   #help .dam-row b { font-size: 9px; }
   #help .dam-row button { height: 20px; width: 24px; }
 }
+
+/* your random special task (and firecracker / fence progress) under the jobs */
+#special { margin-top: 6px; padding: 8px 12px; max-width: 230px; display: grid; gap: 2px; font-size: 12px; }
+#special b { color: var(--gold); font-size: 11px; text-transform: uppercase; letter-spacing: .06em; }
+#special span { font-weight: 700; color: #fff; }
+#special small { color: var(--muted); font-size: 10.5px; }
+#special.done span { color: #9be08a; }
+body.is-touch #special { display: none !important; }
+
+/* Damindu or Daminduni */
+.dam-type { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+.dam-type button { padding: 6px 4px; border-radius: 10px; border: 2px solid #d9cfba; background: #fff; font: 800 12px "Segoe UI", Arial, sans-serif; color: #3a3428; cursor: pointer; }
+.dam-type button.on { background: #1d6b3a; border-color: #1d6b3a; color: #fff; }
+@media (max-height: 520px) { #help .dam-side { grid-template-columns: 1fr 1fr; } #help .dam-type { grid-column: 1 / -1; } #help .dam-type button { padding: 4px; font-size: 11px; } }

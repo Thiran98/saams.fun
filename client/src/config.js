@@ -16,7 +16,7 @@ VM.T = {
 VM.TILE_COUNT = 13;
 
 VM.PLAYER_SPEED = 150;
-VM.HUNGRY_SPEED = 90;  // walking speed when your food bar is empty
+VM.HUNGRY_SPEED = 90;  // walking speed when your food bar is (almost) empty
 VM.BOT_SPEED = 55;
 VM.BOT_COUNT = 7;      // computer-controlled villagers, so the village feels like an 8-player match
 
@@ -157,6 +157,22 @@ VM.BEE_CHANCE = 0.3;          // chance that hunting in the jungle upsets a bees
 VM.BEE_SPEED = 128;           // the swarm flies a little slower than you walk (150), faster than a hungry villager (90)
 VM.BEE_STING_FOOD = 6;        // food lost per sting
 VM.BEE_SECONDS = 0;           // 0 = they follow you until you hide in a house (or go to bed)
+VM.CRACKERS = 1;              // firecrackers each villager gets for the whole match (thrown at elephants)
+VM.CRACKER_RANGE = 240;       // how close (pixels) an elephant must be to throw at it / to be scared by the bang
+VM.FENCE_TASKS = 4;           // tasks to do before electric fences unlock at your house
+VM.FAINT_SECONDS = 20;        // an empty food bar: you faint this long (a friend can help you up with food)
+// one random special task for each player (counted from the jobs they finish), with a reward in rupees
+VM.SPECIAL_TASKS = [
+  { text: 'Catch 2 fish', spots: ['fish'], n: 2, reward: 40 },
+  { text: 'Gather firewood 3 times', spots: ['tree', 'tree2', 'jungletree'], n: 3, reward: 30 },
+  { text: 'Harvest paddy 3 times', spots: ['paddy'], n: 3, reward: 35 },
+  { text: 'Draw water at the well 3 times', spots: ['well'], n: 3, reward: 30 },
+  { text: 'Pick vegetables 3 times', spots: ['garden'], n: 3, reward: 30 },
+  { text: 'Hunt in the jungle twice', spots: ['hunt'], n: 2, reward: 40 },
+  { text: 'Pick 2 coconuts', spots: ['palm'], n: 2, reward: 30 },
+  { text: 'Milk the cows twice', spots: ['cowshed'], n: 2, reward: 35 },
+  { text: 'Collect eggs twice', spots: ['coop'], n: 2, reward: 30 },
+];
 VM.CLEAR_LIMIT = 2;           // jungle patches your elephant can clear into farmland each match
 VM.GARDEN_REGROW_MS = 3 * 60 * 1000; // vegetables eaten by an elephant grow back after 3 minutes
 

@@ -144,6 +144,10 @@ VM.sound = {
       case 'night': this.tone(196, 2.5, { vol: 0.2, attack: 0.05 }); this.tone(294, 2.5, { vol: 0.08, attack: 0.05 }); break; // a low gong
       case 'elephant': this.trumpet(0.12); break;   // a trumpet far away
       case 'trumpet': this.trumpet(0.45); break;    // an elephant charging close by
+      case 'bang': // a firecracker: a sharp crack, a boom and crackling
+        this.noise(0.35, { freq: 3500, vol: 0.9 }); this.tone(70, 0.6, { vol: 0.6, f2: 35 }); this.noise(1.2, { filter: 'bandpass', freq: 1800, q: 0.6, vol: 0.25, delay: 0.1 });
+        for (let i = 0; i < 6; i++) this.noise(0.05, { freq: 4000, vol: 0.3, delay: 0.25 + i * 0.09 + Math.random() * 0.05 });
+        break;
       case 'buzz': this.tone(205, 0.55, { vol: 0.05, type: 'sawtooth', f2: 225, attack: 0.08 }); this.tone(212, 0.55, { vol: 0.04, type: 'sawtooth', f2: 198, attack: 0.08 }); break; // the swarm
       case 'sting': this.tone(1400, 0.07, { vol: 0.12, type: 'square', f2: 900 }); break;
       case 'stomp': this.tone(55, 0.35, { vol: 0.35, f2: 35 }); this.noise(0.25, { freq: 160, vol: 0.25 }); break; // a heavy footstep

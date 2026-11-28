@@ -488,6 +488,7 @@ Object.assign(VillageScene.prototype, {
         this.landOwned = false;
         VM.state.inv.money = VM.LAND_PRICE; // Rs 50: just enough for the land next to your house
         VM.state.food = VM.FOOD_START; VM.ui.food(VM.state.food); // full energy at the start of every match
+        this.resetMatchExtras();   // a new firecracker, task count and special task
         VM.ui.inventory();
         // everyone rides the bus to the village, then the black screen tells each player their secret role
         const st = VM.net.room.state, riders = [];
@@ -551,6 +552,8 @@ Object.assign(VillageScene.prototype, {
         VM.ui.banner('Saved', m.by + ' saved you!', 'You are back in the game.');
         break;
       case 'bees': this.remoteBees(m); break;
+      case 'cracker': this.crackerBang(m.x, m.y, false, m.name); break;
+      case 'helpedUp': this.wakeFaint(m.by || 'A friend'); break;
       case 'shot':
         VM.sound.play('gun');
         if (Phaser.Math.Distance.Between(this.player.x, this.player.y, m.x, m.y) < 700) this.cameras.main.flash(120, 255, 240, 200);

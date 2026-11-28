@@ -69,7 +69,7 @@ class VillageRoom extends Room {
     this.onMessage('status', (client, m) => {
       const p = this.state.players.get(client.sessionId);
       if (!p || !m) return;
-      p.asleep = !!m.asleep && p.alive; p.inBoat = !!m.inBoat; p.inTractor = !!m.inTractor; p.inWater = !!m.inWater && p.alive; p.weak = !!m.weak && p.alive; p.riding = !!m.riding && p.pet && p.alive;
+      p.asleep = !!m.asleep && p.alive; p.inBoat = !!m.inBoat; p.inTractor = !!m.inTractor; p.inWater = !!m.inWater && p.alive; p.weak = !!m.weak && p.alive; p.riding = !!m.riding && p.pet && p.alive; p.fainted = !!m.fainted && p.alive;
     });
     this.onMessage('look', (client, code) => {
       const p = this.state.players.get(client.sessionId);
@@ -148,6 +148,24 @@ class VillageRoom extends Room {
       if (mine >= VM.CLEAR_LIMIT || s.cleared.has(x + ',' + y)) return;
       s.cleared.set(x + ',' + y, client.sessionId);
       this.broadcast('note', { text: '🐘 ' + p.name + "'s elephant cleared jungle for new farmland." });
+    });
+    // a firecracker thrown at elephants: one each per match; everyone hears it and their elephants run off
+    this.onMessage('cracker', (client, m) => {
+      const s = this.state, p = s.players.get(client.sessionId);
+      if (!p || !p.alive || s.stage !== 'playing' || !m) return;
+      this.crackerUsed = this.crackerUsed || new Map();
+      const used = this.crackerUsed.get(client.sessionId) || 0;
+      if (used >= VM.CRACKERS) return;
+      this.crackerUsed.set(client.sessionId, used + 1);
+      this.broadcast('cracker', { x: Math.round(Number(m.x) || 0), y: Math.round(Number(m.y) || 0), name: p.name }, { except: client });
+    });
+    // helping a friend who fainted from hunger (the helper gives them food)
+    this.onMessage('helpUp', (client, m) => {
+      const s = this.state, by = s.players.get(client.sessionId), id = m && String(m.target || ''), t = s.players.get(id);
+      if (!by || !by.alive || !t || !t.fainted || dist(by, t) > 110) return;
+      t.fainted = false;
+      const c = this.clients.find((x) => x.sessionId === id);
+      if (c) c.send('helpedUp', { by: by.name });
     });
     // bees led home: a hive guards the house for 2 nights
     this.onMessage('keepBees', (client) => {
@@ -880,11 +898,11 @@ class VillageRoom extends Room {
       this.roles.set(id, role);
     });
     this.painted = new Map();
-    s.paddy.clear(); s.drops.clear(); s.cleared.clear();
+    s.paddy.clear(); s.drops.clear(); s.cleared.clear(); this.crackerUsed = new Map();
     s.tractorBy = ''; s.tractorX = world.tractor.x; s.tractorY = world.tractor.y;
     s.players.forEach((p, id) => {
       p.alive = true; p.exposed = false; p.voted = false; p.bell = false; p.asleep = false;
-      p.injured = 0; p.paint = 0; p.dx = 0; p.dy = 0; p.land = false; p.fencePaddy = false; p.fenceGarden = false; p.hive = 0; p.pet = false; p.riding = false;
+      p.injured = 0; p.paint = 0; p.dx = 0; p.dy = 0; p.land = false; p.fencePaddy = false; p.fenceGarden = false; p.hive = 0; p.pet = false; p.riding = false; p.fainted = false;
       const d = door(p.house); p.x = d.x; p.y = d.y;
       if (this.meta.has(id)) this.meta.get(id).last = Date.now();
     });

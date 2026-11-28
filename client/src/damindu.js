@@ -36,6 +36,7 @@ window.addEventListener('load', () => {
     if (nameInput) { nameInput.placeholder = 'Name your ' + w; nameInput.setAttribute('aria-label', 'Your ' + w + "'s name in the village"); }
     if (title) title.textContent = 'Customise your ' + w;
     pic.setAttribute('aria-label', 'Your ' + w);
+    types.forEach((b) => { const on = (b.dataset.type === 'f') === (w === 'Daminduni'); b.classList.toggle('on', on); b.setAttribute('aria-checked', on ? 'true' : 'false'); });
   };
   const showRows = () => { const n = nums(); rows.querySelectorAll('.dam-row').forEach((r) => { r.querySelector('.dam-val').innerHTML = valueHtml(+r.dataset.i, n[+r.dataset.i]); }); words(); };
   const set = (code) => {
@@ -51,6 +52,16 @@ window.addEventListener('load', () => {
     set(n.join('.'));
     if (VM.sound) VM.sound.play('click');
   });
+  // Damindu (man) or Daminduni (woman): switches hair and clothes to match, keeps skin, colours and the rest
+  const types = box.querySelectorAll('[data-type]');
+  const idxOf = (list, name) => VM.DAMINDU[list].findIndex((x) => x[0] === name);
+  types.forEach((b) => b.addEventListener('click', () => {
+    const fem = b.dataset.type === 'f'; if ((VM.lookWord(VM.myDamindu) === 'Daminduni') === fem) return;
+    const n = nums();
+    n[1] = idxOf('hairs', fem ? 'bun' : 'curly'); n[2] = idxOf('tops', fem ? 'blouse' : 'shirt'); n[4] = idxOf('lows', fem ? 'saree' : 'sarong');
+    if (!fem && VM.DAMINDU.extras[n[6]][0] === 'earrings') n[6] = 0;
+    set(n.join('.')); if (VM.sound) VM.sound.play('seat');
+  }));
   document.getElementById('dam-shuffle').addEventListener('click', () => { set(VM.randomLook()); if (VM.sound) VM.sound.play('seat'); });
   const edit = document.getElementById('dam-edit');
   edit.addEventListener('click', () => {

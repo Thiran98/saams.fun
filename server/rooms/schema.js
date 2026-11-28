@@ -35,7 +35,8 @@ class Player extends Schema {
     this.dx = 0; this.dy = 0; // where they died
     this.hive = 0;
     this.pet = false;
-    this.riding = false;   // riding their pet elephant      // tamed an elephant with honey from their hive: it guards their house from thieves
+    this.riding = false;   // riding their pet elephant
+    this.fainted = false;  // fainted from hunger (lying down; a friend can help them up)      // tamed an elephant with honey from their hive: it guards their house from thieves
     this.look = '';        // their Damindu (a look code like "3.0.1.5.0.2.0.1.1"; '' = random from their outfit)         // nights left that a beehive guards their house (from elephants and thieves)
   }
 }
@@ -43,7 +44,7 @@ defineTypes(Player, {
   name: 'string', outfit: 'string', colour: 'string', house: 'uint8',
   x: 'number', y: 'number', facing: 'string', flip: 'boolean', moving: 'boolean',
   asleep: 'boolean', weak: 'boolean', inBoat: 'boolean', inTractor: 'boolean', connected: 'boolean',
-  alive: 'boolean', exposed: 'boolean', voted: 'boolean', bell: 'boolean', bot: 'boolean', inWater: 'boolean', injured: 'uint8', land: 'boolean', fencePaddy: 'boolean', fenceGarden: 'boolean', paint: 'uint8', dx: 'number', dy: 'number', hive: 'uint8', look: 'string', pet: 'boolean', riding: 'boolean',
+  alive: 'boolean', exposed: 'boolean', voted: 'boolean', bell: 'boolean', bot: 'boolean', inWater: 'boolean', injured: 'uint8', land: 'boolean', fencePaddy: 'boolean', fenceGarden: 'boolean', paint: 'uint8', dx: 'number', dy: 'number', hive: 'uint8', look: 'string', pet: 'boolean', riding: 'boolean', fainted: 'boolean',
 });
 
 class VillageState extends Schema {

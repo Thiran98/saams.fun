@@ -143,6 +143,7 @@ class VillageScene extends Phaser.Scene {
     this.cooldowns = new Map();     // place -> time it can be used again
     this.regrow = [];               // harvested or trampled paddy that grows back
     this.jobsDone = new Set();
+    this.resetMatchExtras();   // firecracker, task count, special task, fainting
     this.sleeping = false;          // in bed in your house
     this.ghost = false;             // killed by an elephant (back next morning in this test version)
     this.isDusk = false;
@@ -404,9 +405,9 @@ class VillageScene extends Phaser.Scene {
     if (Math.hypot(VM.input.x, VM.input.y) > 0.2) { x = VM.input.x; y = VM.input.y; }
     const len = Math.hypot(x, y);
     if (len > 1) { x /= len; y /= len; }
-    if (VM.helpOpen || this.drowning || this.sleeping || this.trading || this.blocked || this.injured) { x = 0; y = 0; }
+    if (VM.helpOpen || this.drowning || this.sleeping || this.trading || this.blocked || this.injured || this.fainted) { x = 0; y = 0; }
 
-    let speed = this.ghost ? 230 : VM.state.food <= 0 ? VM.HUNGRY_SPEED : VM.PLAYER_SPEED; // ghosts fly
+    let speed = this.ghost ? 230 : VM.state.food <= 15 && !this.isOriginalThief() ? VM.HUNGRY_SPEED : VM.PLAYER_SPEED; // ghosts fly; hungry people walk slowly
     if (this.riding) {
       speed = this.feetTile(this.player) === VM.T.WATER ? 110 : 170;   // elephants wade across the river, a bit slower
     } else if (this.inTractor) {
@@ -755,9 +756,8 @@ class VillageScene extends Phaser.Scene {
     VM.state.food = Math.max(0, before - VM.FOOD_PER_SECOND * dt);
     if (Math.floor(before) !== Math.floor(VM.state.food)) VM.ui.food(VM.state.food);
     if (before > 25 && VM.state.food <= 25) VM.ui.toast('You are getting hungry. Eat something (press F).');
-    if (before > 0 && VM.state.food <= 0) {
-      VM.ui.toast('You are starving! You walk slowly (and look weak) until you eat. Press F.');
-    }
+    if (before > 0 && VM.state.food <= 0) this.faint();
+    if (this.fainted) this.updateFaint();
     this.updateStarving(dt);
   }
 
@@ -828,6 +828,7 @@ class VillageScene extends Phaser.Scene {
 
   // upgrade your house: an electric fence around your paddy plot or garden (when you own one without a fence)
   fenceOffer(s) {
+    if ((this.tasksDone || 0) < VM.FENCE_TASKS) return null;   // unlocked by doing tasks
     const st = VM.net.room.state, me = VM.net.myState(), id = VM.net.room.sessionId;
     if (!me || VM.state.inv.money < VM.FENCE_PRICE) return null;
     const what = [...st.paddy.values()].includes(id) && !me.fencePaddy ? 'paddy' : me.land && !me.fenceGarden ? 'garden' : null;
@@ -840,8 +841,16 @@ class VillageScene extends Phaser.Scene {
 
   findSpotBase() {
     const p = this.player;
-    if (this.drowning || this.sleeping || this.trading || this.blocked || this.injured) return null; // ghosts can do tasks too
+    if (this.drowning || this.sleeping || this.trading || this.blocked || this.injured || this.fainted) return null; // ghosts can do tasks too
     if (this.online && !this.ghost) {
+      // a friend who fainted from hunger next to you: help them up with some of your food
+      for (const [id, r] of this.remotes) {
+        if (!r.fainted || Phaser.Math.Distance.Between(p.x, p.y, r.sprite.x, r.sprite.y) > 80) continue;
+        const name = r.owner.name;
+        return { name: 'helpUp', key: 'helpUp@' + id, img: r.sprite, task: { label: 'Help ' + name + ' up (give them food)', seconds: 1.5,
+          check: () => (this.bestFoodToGive() ? null : 'You need some food to give ' + name + ' (fish, rice, a coconut…).'),
+          done: () => { const k = this.bestFoodToGive(); if (!k) return null; VM.give(k, -1); VM.ui.inventory(); VM.net.send('helpUp', { target: id }); return 'You helped ' + name + ' up and gave them your ' + VM.ITEMS[k].label.toLowerCase() + '.'; } } };
+      }
       // another player in the water next to you: pull them out
       for (const [id, r] of this.remotes) {
         if (!r.inWater || Phaser.Math.Distance.Between(p.x, p.y, r.sprite.x, r.sprite.y) > 80) continue;
@@ -878,6 +887,12 @@ class VillageScene extends Phaser.Scene {
       }
       if (land) return { name: 'leaveBoat', key: 'leaveBoat', task: { label: 'Get out of the boat', seconds: 0, done: () => { this.leaveBoat(); this.player.body.reset(land.x, land.y); return 'You got out of the boat.'; } } };
       return { name: 'fish', key: 'fish', task: VM.task('fish') };
+    }
+    // a firecracker for an elephant close by
+    if (this.crackers > 0 && !this.ghost && !this.inBoat && !this.inTractor) {
+      let best = null, bd = VM.CRACKER_RANGE;
+      for (const e of this.elephants) { if (e.leaving) continue; const d = Phaser.Math.Distance.Between(p.x, p.y, e.x, e.y); if (d < bd) { bd = d; best = e; } }
+      if (best && !(this.canTamePet && this.canTamePet() && bd < 80)) return { name: 'cracker', key: 'cracker', img: best, task: { label: 'Throw your firecracker at the elephant 🧨', seconds: 0, done: () => this.throwCracker(best) } };
     }
     if (this.inTractor) return { name: 'tractorOut', key: 'tractorOut', task: VM.task('tractorOut') };
     if (this.riding) {
@@ -1048,6 +1063,7 @@ class VillageScene extends Phaser.Scene {
     if (this.online && !this.ghost && VM.QUEUE_PLACES[spot.name]) VM.net.send('qdone', { place: spot.name });
     if (message) { VM.ui.toast(message); VM.sound.play('task'); }
     if (t.cooldown) this.cooldowns.set(spot.key, time + t.cooldown * 1000);
+    if (t.seconds && !this.ghost) this.countTask(spot, pretend);
     if (spot.name === 'paddy') {
       this.setTile(spot.tile.x, spot.tile.y, VM.T.STUBBLE);
       this.regrow.push({ x: spot.tile.x, y: spot.tile.y, at: time + VM.PADDY_REGROW_MS });
@@ -1344,6 +1360,13 @@ class VillageScene extends Phaser.Scene {
         r.help.setVisible(p.inWater);
       }
       if (r.inWater && r.help) r.help.setPosition(s.x, s.y - 48 + Math.sin(time / 150) * 2);
+      if (!!p.fainted !== !!r.fainted) {
+        r.fainted = !!p.fainted;
+        if (!r.faintTag) r.faintTag = this.add.text(0, 0, '😵 Help me up!', { fontFamily: 'Segoe UI, Arial, sans-serif', fontSize: '12px', fontStyle: 'bold', color: '#1d1d1d', backgroundColor: '#ffe9a8', padding: { x: 5, y: 2 } }).setOrigin(0.5, 1).setResolution(2).setDepth(200001);
+        r.faintTag.setVisible(r.fainted);
+        if (!p.injured) s.setAngle(r.fainted ? 90 : 0);
+      }
+      if (r.fainted && r.faintTag) r.faintTag.setPosition(s.x, s.y - 40 + Math.sin(time / 180) * 2);
     });
     for (const id of [...this.remotes.keys()]) if (!seen.has(id)) this.removeRemote(id);
     // the vegetable land: FOR SALE, or the owner's name once bought
@@ -1429,10 +1452,10 @@ class VillageScene extends Phaser.Scene {
       VM.net.send('move', { x: Math.round(pl.x * 10) / 10, y: Math.round(pl.y * 10) / 10, facing: pl.facing, flip: pl.flipX, moving });
       this.wasMoving = moving;
     }
-    const status = (this.sleeping ? 1 : 0) + (this.inBoat ? 2 : 0) + (this.inTractor ? 4 : 0) + (this.drowning ? 8 : 0) + (this.weak ? 16 : 0) + (this.riding ? 32 : 0);
+    const status = (this.sleeping ? 1 : 0) + (this.inBoat ? 2 : 0) + (this.inTractor ? 4 : 0) + (this.drowning ? 8 : 0) + (this.weak ? 16 : 0) + (this.riding ? 32 : 0) + (this.fainted ? 64 : 0);
     if (status !== this.lastStatus) {
       this.lastStatus = status;
-      VM.net.send('status', { asleep: this.sleeping, inBoat: !!this.inBoat, inTractor: this.inTractor, inWater: !!this.drowning, weak: !!this.weak, riding: !!this.riding });
+      VM.net.send('status', { asleep: this.sleeping, inBoat: !!this.inBoat, inTractor: this.inTractor, inWater: !!this.drowning, weak: !!this.weak, riding: !!this.riding, fainted: !!this.fainted });
     }
     VM.ui.netStatus(VM.net.status, room.state.players.size);
     this.syncRoles(room); // Phase 3 (roles.js)
@@ -1494,6 +1517,89 @@ Object.assign(VillageScene.prototype, {
     VM.ui.banner('Bees', 'You kept the bees!', 'They made a hive at your house. For 2 nights they chase away elephants and thieves. Tip: with honey from your hive you can tame a wild elephant (E next to it).');
   },
   // ---- the pet elephant
+  // ---- each match: one firecracker, the task count, a random special task, no fainting
+  resetMatchExtras() {
+    this.crackers = VM.CRACKERS;
+    this.tasksDone = 0;
+    const t = VM.SPECIAL_TASKS[Math.floor(Math.random() * VM.SPECIAL_TASKS.length)];
+    this.special = { text: t.text, spots: t.spots, n: t.n, reward: t.reward, got: 0, done: false };
+    this.fainted = null;
+    this.showSpecial();
+  },
+  showSpecial() {
+    const el = document.getElementById('special'); if (!el || !this.special) return;
+    const sp = this.special;
+    el.hidden = false;
+    el.className = 'panel special' + (sp.done ? ' done' : '');
+    el.innerHTML = '<b>🎯 Your special task</b><span>' + sp.text + (sp.done ? ' ✓' : ' (' + sp.got + '/' + sp.n + ')') + '</span><small>Reward: Rs ' + sp.reward + ' · 🧨 ' + this.crackers + ' · ⚡ ' + (Math.min(this.tasksDone, VM.FENCE_TASKS)) + '/' + VM.FENCE_TASKS + ' tasks for fences</small>';
+  },
+  countTask(spot, pretend) {
+    this.tasksDone = (this.tasksDone || 0) + 1;
+    if (this.tasksDone === VM.FENCE_TASKS && this.online) VM.ui.toast('⚡ You did ' + VM.FENCE_TASKS + ' tasks: electric fences for your paddy and land are unlocked at your house!');
+    const sp = this.special;
+    if (sp && !sp.done && sp.spots.includes(spot.name)) {
+      sp.got++;
+      if (sp.got >= sp.n) {
+        sp.done = true;
+        if (!pretend) { VM.give('money', sp.reward); VM.ui.inventory(); VM.sound.play('loot'); }
+        VM.ui.banner('Special task', 'Done: ' + sp.text + '!', pretend ? 'Well acted. (Thieves get nothing for honest work.)' : 'You earned Rs ' + sp.reward + '.');
+      }
+    }
+    this.showSpecial();
+  },
+  // ---- firecracker
+  throwCracker(e) {
+    if (this.crackers <= 0) return 'No firecracker left.';
+    this.crackers--; this.showSpecial();
+    const p = this.player, sx = p.x, sy = p.y - 24, tx = e.x, ty = e.y - 24;
+    const c = this.add.text(sx, sy, '🧨', { fontSize: '20px' }).setOrigin(0.5).setDepth(200000);
+    this.tweens.add({ targets: c, x: tx, duration: 520, onUpdate: (tw) => { const k = tw.progress; c.y = sy + (ty - sy) * k - Math.sin(k * Math.PI) * 70; c.angle += 18; },
+      onComplete: () => { c.destroy(); this.crackerBang(tx, ty + 24, true); if (this.online) VM.net.send('cracker', { x: Math.round(tx), y: Math.round(ty + 24) }); } });
+    return 'You lit the firecracker and threw it!';
+  },
+  crackerBang(x, y, mine, who) {
+    const near = Phaser.Math.Distance.Between(this.player.x, this.player.y, x, y);
+    if (near < 900) { VM.sound.play('bang'); this.cameras.main.shake(260, 0.008 * Math.max(0.2, 1 - near / 900)); }
+    const boom = this.add.text(x, y - 20, '💥', { fontSize: '40px' }).setOrigin(0.5).setDepth(200000);
+    this.tweens.add({ targets: boom, scale: 2.2, alpha: 0, duration: 750, onComplete: () => boom.destroy() });
+    const g = this.add.graphics().setDepth(199999);
+    for (let i = 0; i < 14; i++) { const a = i / 14 * Math.PI * 2, d = 20 + Math.random() * 30; g.fillStyle([0xffd23f, 0xff6a2a, 0xffffff][i % 3]); g.fillCircle(x + Math.cos(a) * d, y - 20 + Math.sin(a) * d, 3); }
+    this.tweens.add({ targets: g, alpha: 0, duration: 600, onComplete: () => g.destroy() });
+    let scared = 0;
+    for (const e of this.elephants) if (!e.leaving && Phaser.Math.Distance.Between(x, y, e.x, e.y) < VM.CRACKER_RANGE) { this.scareElephant(e); scared++; }
+    if (mine) VM.ui.toast(scared ? '💥 BANG! ' + (scared > 1 ? scared + ' elephants' : 'The elephant') + ' ran back to the jungle!' : '💥 BANG! (no elephant close enough)');
+    else if (near < 700) VM.ui.toast('🧨 ' + (who || 'Someone') + ' threw a firecracker!' + (scared ? ' The elephants ran off.' : ''));
+  },
+  // ---- fainting from hunger (never for thieves: they do not get hungry)
+  faint() {
+    if (this.fainted || this.ghost || this.isOriginalThief()) return;
+    this.fainted = { until: this.time.now + VM.FAINT_SECONDS * 1000 };
+    this.task = null; VM.ui.progress(null);
+    if (this.riding) this.stopRide();
+    this.player.setVelocity(0, 0);
+    if (!this.injured) this.player.setAngle(90);
+    VM.ui.banner('Hungry', '😵 You fainted from hunger!', this.online ? 'A friend can help you up with some food (they press E next to you). Or you get up by yourself in ' + VM.FAINT_SECONDS + ' seconds, still weak.' : 'You get up by yourself in ' + VM.FAINT_SECONDS + ' seconds, still weak. Eat soon (press F).', true);
+  },
+  updateFaint() {
+    const left = Math.max(0, (this.fainted.until - this.time.now) / 1000);
+    VM.ui.progress(left / VM.FAINT_SECONDS, '😵 Fainted: ' + Math.ceil(left) + ' s');
+    if (left <= 0) this.wakeFaint(null);
+  },
+  wakeFaint(by) {
+    if (!this.fainted) return;
+    this.fainted = null; VM.ui.progress(null);
+    if (!this.injured) this.player.setAngle(0);
+    VM.state.food = Math.max(VM.state.food, by ? 40 : 15); VM.ui.food(VM.state.food);
+    VM.ui.toast(by ? '🙌 ' + by + ' helped you up and gave you food!' : 'You got up, but you are still weak and slow. Eat something (press F).');
+  },
+  // the food you can most easily spare (the least filling food in your basket)
+  bestFoodToGive() {
+    const inv = VM.state.inv;
+    const foods = Object.keys(VM.ITEMS).filter((k) => VM.ITEMS[k].food > 0 && (inv[k] || 0) > 0);
+    foods.sort((a, b) => VM.ITEMS[a].food - VM.ITEMS[b].food);
+    return foods[0] || null;
+  },
+
   // ---- land cleared by pet elephants
   clearedCount() {
     if (this.online && VM.net.room && VM.net.room.state && VM.net.room.state.cleared) { let n = 0; VM.net.room.state.cleared.forEach((o) => { if (o === VM.net.room.sessionId) n++; }); return n; }
